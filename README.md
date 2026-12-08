@@ -1,120 +1,104 @@
-# Schrift — digitale organizer (V1)
+# NoteHub (Schrift)
 
-Eén rustige plek voor agenda, taken, notities, ideeën, dagboek en
-verjaardagen. Mobile-first, installeerbaar als PWA, werkt offline en
-bewaart alles lokaal op je apparaat.
+**A calm, local-first digital organizer for your phone.**
 
-## Starten
+Schrift brings agenda, to-dos, notes, ideas, a diary and birthdays together in one quiet app. It is
+mobile-first, installable as a PWA, works offline and keeps all data on your own device: no
+account, no backend, no tracking.
 
-Vereist: Node.js 20+.
+**Live demo:** [dgamketelaars-star.github.io/NoteHub](https://dgamketelaars-star.github.io/NoteHub/)
+(the interface is in Dutch; everything you enter stays in your own browser).
 
-```bash
-npm install
-npm run dev
-```
+<p align="center">
+  <img src="docs/home.png" alt="Home screen with six colour-coded categories" width="200">
+  &nbsp;
+  <img src="docs/agenda.png" alt="Agenda grouped by day" width="200">
+  &nbsp;
+  <img src="docs/agenda-new.png" alt="Appointment parsed from free text, ready to confirm" width="200">
+  &nbsp;
+  <img src="docs/todo.png" alt="To-do list split into today, this week and anytime" width="200">
+</p>
+<p align="center"><sub>Screenshots with sample data.</sub></p>
 
-Open de URL die Vite toont (meestal http://localhost:5173).
+## Features
 
-## Build
+- **Agenda with natural-language input.** Type an appointment the way you would say it, such as
+  "volgende dinsdag om 14u30 kapper", and the app fills in the title, date and time for you to
+  confirm or correct.
+- **To-dos** in three buckets (today, this week, anytime), with attachments.
+- **Notes and ideas** with search; notes can hold attachments (images get a thumbnail preview).
+- **Diary** with entries grouped by date.
+- **Birthdays** with optional unknown year of birth.
+- **Backup and restore.** A full JSON export, including attachments, and import on another
+  device, plus a visible reminder on the settings page to make backups.
+- **Installable and offline.** Add it to the home screen; after the first load it works without
+  a connection.
+- **No hidden gestures.** Editing and deleting always use visible, labelled buttons.
 
-```bash
-npm run build      # productie-build in dist/
-npm run preview    # bekijk de productie-build lokaal
-```
+## Technology
 
-## PWA installeren
+| Layer | Technology |
+|---|---|
+| UI | React 19, TypeScript, Tailwind CSS v4 |
+| Build | Vite, oxlint |
+| Storage | IndexedDB through Dexie, with live queries (`dexie-react-hooks`) |
+| Routing | React Router (`HashRouter`) |
+| Offline / install | `vite-plugin-pwa` (Workbox service worker and web app manifest) |
+| Hosting | GitHub Pages, deployed by GitHub Actions on every push to `main` |
 
-Open de `dist/`-build (via `npm run preview` of een gehoste versie) in een
-mobiele browser en kies "Toevoegen aan startscherm" / "App installeren".
+## Design decisions
 
-## Gemaakte technische keuzes
+- **Local-first with IndexedDB.** Unlike `localStorage`, IndexedDB stores binary files
+  (attachments) as real `Blob`s and scales with the app. Each category has its own table, and
+  schema changes go through Dexie's versioned migrations, so existing data upgrades safely and a
+  sync layer could be added later without a redesign.
+- **Attachments in their own table**, linked to exactly one note or to-do via
+  `ownerType` + `ownerId`.
+- **HashRouter**, so the app runs from any static host without server-side rewrites for deep
+  links.
+- **One history entry per category.** Moving from Home into a category pushes a history entry;
+  everything inside it (list, new, edit, detail, save, delete) replaces it. Both the system back
+  button and the in-app back button therefore always return to Home in one step.
+- **Own Dutch date and time parser** (`src/lib/agendaParser.ts`): a small regex-based parser for
+  relative days ("morgen", "volgende dinsdag"), weekdays, "18 juli", numeric dates and time
+  notations ("om 11 uur", "14u30"). No external library or AI service; the confirmation screen
+  lets you correct anything before saving.
 
-- **React + TypeScript + Vite** — snelle dev-loop, kleine bundle, geen
-  onnodig framework-gewicht voor een lokale app.
-- **Tailwind CSS v4** — voor consistente, snel te onderhouden styling zonder
-  een eigen CSS-architectuur te hoeven optuigen.
-- **Dexie (IndexedDB)** als lokale opslag, met `dexie-react-hooks` voor live
-  queries. IndexedDB kan, in tegenstelling tot `localStorage`, ook grote
-  binaire bestanden (bijlagen bij notities en taken) opslaan zonder ze als
-  base64 door een tekstuele opslaglaag te hoeven persen, en blijft geschikt
-  als de app groter wordt. De databasestructuur (`src/db.ts`) is opgezet in
-  aparte tabellen per categorie, zodat een latere overstap naar cloudsync
-  (bijv. een sync-laag bovenop dezelfde tabellen) geen herontwerp vergt.
-  Schema-wijzigingen lopen via Dexie's versienummering (`db.version(n)`), dat
-  bestaande gegevens bij een update automatisch en veilig migreert.
-- **Bijlagen** (notities en taken) staan in een eigen `attachments`-tabel als
-  ruwe `Blob`, gekoppeld via `ownerType`+`ownerId` aan de notitie/taak. Zo
-  hoort een bijlage bij precies één item, zonder aparte bestandsbibliotheek
-  of mappenstructuur. Afbeeldingen krijgen een thumbnail-preview; andere
-  bestanden tonen bestandsnaam + grootte en zijn direct te openen/downloaden.
-- **HashRouter** (react-router) in plaats van BrowserRouter — zo werkt de
-  app als statische bestanden overal, zonder dat een server
-  deep links naar `index.html` hoeft door te sturen. Belangrijk voor een
-  PWA die ook vanaf een simpele static host of `file://`-achtige omgeving
-  moet kunnen draaien.
-- **Navigatiemodel: elke hoofdcategorie is één history-entry.** Overgangen
-  ván Home náár een categorie gebruiken een normale push; alle navigatie
-  dáárbinnen (lijst ↔ nieuw/bewerken/detail, opslaan, verwijderen) gebruikt
-  `replace` in plaats van `push`. Zo bouwt de browser-historystack nooit op
-  met tussenliggende CRUD- of formulierstates, en brengt zowel de systeem-
-  back-knop als de terugknop in de app je vanuit elke stand binnen een
-  categorie in één stap terug naar het homescreen.
-- **vite-plugin-pwa** genereert de service worker en het manifest; offline
-  gebruik werkt na de eerste keer laden.
-- **Agenda-tekstherkenning** (`src/lib/agendaParser.ts`) is een eigen,
-  kleine regex-gebaseerde parser voor Nederlandse datums/tijden
-  ("18 juli", "morgen", "volgende dinsdag", "om 11 uur", "14u30"). Geen
-  externe library of AI-dienst nodig. Herkenning hoeft niet perfect te zijn:
-  het bevestigingsscherm laat je alles handmatig corrigeren vóór opslaan.
-- **Geen backend.** Alles draait client-side; export/import via JSON is de
-  manier om gegevens te back-uppen of over te zetten.
-- **Geen hidden gestures.** Bewerken/verwijderen gaat altijd via zichtbare,
-  labelled knoppen (geen swipe-to-delete), in lijn met de eis dat bediening
-  nooit verborgen mag zijn.
-
-## Projectstructuur
+## Project structure
 
 ```
 src/
-  db.ts                 Dexie-schema (alle tabellen)
-  lib/                  datum-helpers, agenda-parser, export/import
-  components/           gedeelde UI (Page, PageHeader, Fab, iconen, ...)
+  db.ts            Dexie schema and migrations
+  lib/             date helpers, agenda parser, export/import, attachments
+  components/      shared UI (Page, PageHeader, Fab, icons, notebook module, ...)
   routes/
     Home.tsx
-    agenda/              lijst, nieuw (met NL-parser + bevestiging), detail
+    agenda/        list, new (with parser and confirmation), detail
     todo/
-    notes/, ideas/       delen één generieke "notebook"-component
-                         (notities ondersteunen bijlagen, ideeën niet)
+    notes/, ideas/ share one notebook component (notes support attachments)
     diary/
     birthdays/
-    settings/            JSON-export/import
+    settings/      JSON export and import
 ```
 
-## Bekende beperkingen (V1)
+## Running locally
 
-- De Nederlandse datum/tijd-herkenning in Agenda dekt de meest gangbare
-  patronen (relatieve dagen, weekdagen, "D maand", numerieke datums,
-  diverse tijdnotaties), maar is geen volledige taalparser. Alles is
-  altijd handmatig te corrigeren vóór opslaan.
-- Reminders worden opgeslagen (agenda en verjaardagen), maar er is nog
-  geen achtergrond-notificatiesysteem dat op het afgesproken moment een
-  melding stuurt — browsers staan dat alleen toe met extra
-  toestemmingen/service-worker-logica die bewust buiten V1 is gehouden.
-  De reminder-keuze is dus voorbereid, maar (nog) niet actief.
-- Bijlagen tellen mee in de opslagquota van de browser (IndexedDB). Bij
-  zeer grote of veel bestanden kan een browser om extra opslagtoestemming
-  vragen of, in zeldzame gevallen, opslag weigeren; er is geen kunstmatige
-  bestandsgroottelimiet ingebouwd.
-- Taken kunnen na aanmaken niet meer tussen Vandaag/Deze week/Tijdloos
-  verplaatst worden (wel bewerken, afvinken, verwijderen) — dit stond niet
-  expliciet in de opdracht en is bewust weggelaten om de scope klein te
-  houden.
-- Er is nog geen cloudsync/account — bewust, zoals gevraagd. De
-  opslaglaag is er wel op voorbereid.
-- Gegevens leven in de IndexedDB van de browser op dit apparaat. Wissen
-  van browsergegevens verwijdert ook de organizer-data; gebruik de
-  JSON-export als back-up.
-- De JSON-export is een volledige back-up, inclusief bijlagen (base64-
-  gecodeerd). Dat maakt het exportbestand merkbaar groter naarmate er meer
-  of grotere bijlagen zijn — een bewuste keuze, zodat "exporteren" ook
-  echt alles meeneemt in plaats van bijlagen stilzwijgend over te slaan.
+Requires Node.js 20 or newer.
+
+```bash
+npm install
+npm run dev        # development server
+npm run build      # production build in dist/
+npm run preview    # preview the production build
+```
+
+The build uses the base path `/NoteHub/` for GitHub Pages (see `vite.config.ts`).
+
+## Known limitations
+
+- The date parser covers the most common Dutch patterns but is not a full language parser.
+- Reminders can be set on appointments and birthdays but do not yet send notifications.
+- Tasks cannot be moved between buckets after creation.
+- Data lives in the browser on one device; clearing browser data removes it, so use the JSON
+  export as a backup. Attachments count towards the browser's storage quota and make the export
+  larger.
